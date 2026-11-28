@@ -531,7 +531,7 @@ body.editorial .glass::before { display:none; }
 .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:5px;border:1px solid #ffffff25;background:#0002;border-radius:16px;margin-bottom:17px}
 .auth-tabs button,.auth-submit,.auth-logout{border:0;border-radius:12px;padding:12px;color:white;font-weight:700;cursor:pointer}
 .auth-tabs button{background:transparent;color:#e8d1ca}.auth-tabs button.active{background:linear-gradient(120deg,#ff7453,#ffbf69);color:#42251d}
-.auth-field{display:block;margin:12px 0;color:#f1dcd5;font-size:12px}.auth-field input{width:100%;margin-top:7px;padding:14px 15px;border-radius:14px;border:1px solid #ffffff30;background:rgba(0,0,0,.2);color:white;outline:none;font-size:14px}.auth-field input:focus{border-color:#ffb08e;box-shadow:0 0 0 3px #ff806022}
+.auth-field{display:block;margin:12px 0;color:#f1dcd5;font-size:12px}.auth-field input{width:100%;margin-top:7px;padding:14px 15px;border-radius:14px;border:1px solid #ffffff30;background:rgba(0,0,0,.2);color:white;outline:none;font-size:14px}.auth-field input:focus{border-color:#ffb08e;box-shadow:0 0 0 3px #ff806022}.auth-password-row{display:flex;align-items:center;gap:7px;margin-top:7px}.auth-password-row input{flex:1;min-width:0;margin-top:0!important}.auth-eye{flex:0 0 48px;height:46px;border:1px solid #ffffff30;border-radius:13px;background:#ffffff12;color:white;font-size:19px;cursor:pointer}.auth-fingerprint{width:100%;margin:5px 0 8px;padding:12px;border:1px solid #ffffff35;border-radius:13px;background:#ffffff12;color:#fff;font-size:12px;font-weight:800;cursor:pointer}.auth-fingerprint:active,.auth-eye:active{transform:scale(.98)}
 .auth-submit{width:100%;margin-top:10px;background:linear-gradient(120deg,#ff7453,#ffbf69);color:#42251d;font-size:14px;box-shadow:0 8px 25px #ff806033}.auth-submit:disabled{opacity:.55;cursor:wait}
 .admin-contact{display:flex;align-items:center;gap:11px;margin-top:15px;padding:12px 13px;border-radius:15px;text-decoration:none;color:#fff;background:rgba(37,211,102,.12);border:1px solid rgba(90,230,145,.35);transition:.25s}
 .admin-contact:active{transform:scale(.98)}
@@ -778,9 +778,13 @@ body.editorial .glass::before { display:none; }
     <input id="authEmail" type="email" autocomplete="email" placeholder="jull@gmail.com" required>
    </label>
    <label class="auth-field" id="passwordWrap">Password
-    <input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimal 6 karakter" minlength="6" required>
+    <div class="auth-password-row">
+     <input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimal 6 karakter" minlength="6" required>
+     <button type="button" id="togglePassword" class="auth-eye" aria-label="Lihat kata sandi" aria-pressed="false">👁️</button>
+    </div>
    </label>
    <button type="button" id="forgotPassword" class="admin-contact" style="display:block;width:100%;border:0;background:transparent;color:#ffe0a8;text-align:right;padding:8px 2px;cursor:pointer;font-size:12px">Lupa kata sandi?</button>
+   <button type="button" id="fingerprintLogin" class="auth-fingerprint">♧ &nbsp; Login dengan Sidik Jari</button>
    <button type="button" id="forgotUsername" class="admin-contact" style="display:block;width:100%;border:0;background:transparent;color:#ffe0a8;text-align:right;padding:8px 2px;cursor:pointer;font-size:12px;margin-top:-10px">Lupa username?</button>
    <button class="auth-submit" id="authSubmit" type="submit">LOGIN SEKARANG</button>
   </form>
@@ -1404,6 +1408,34 @@ const usernameWrap = document.getElementById('usernameWrap');
 const usernameInput = document.getElementById('authUsername');
 const emailInput = document.getElementById('authEmail');
 const passwordInput = document.getElementById('authPassword');
+const togglePasswordBtn=document.getElementById('togglePassword');
+const fingerprintLoginBtn=document.getElementById('fingerprintLogin');
+togglePasswordBtn?.addEventListener('click',()=>{
+ const visible=passwordInput.type==='password';
+ passwordInput.type=visible?'text':'password';
+ togglePasswordBtn.textContent=visible?'🙈':'👁️';
+ togglePasswordBtn.setAttribute('aria-label',visible?'Sembunyikan kata sandi':'Lihat kata sandi');
+ togglePasswordBtn.setAttribute('aria-pressed',String(visible));
+});
+function gentleLoginVibration(){
+ try{if(typeof navigator!=='undefined' && typeof navigator.vibrate==='function')navigator.vibrate([22,35,22]);}catch(_){}
+}
+fingerprintLoginBtn?.addEventListener('click',async()=>{
+ if(!window.isSecureContext){
+  setMessage('Login sidik jari hanya tersedia melalui HTTPS atau localhost.',true);return;
+ }
+ if(!window.PublicKeyCredential || !navigator.credentials){
+  setMessage('Perangkat atau browser ini belum mendukung autentikasi sidik jari/passkey.',true);return;
+ }
+ let available=false;
+ try{available=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}
+ catch(_){}
+ if(!available){
+  setMessage('Sensor sidik jari/passkey perangkat tidak tersedia atau belum diaktifkan.',true);return;
+ }
+ setMessage('Sensor tersedia. Login sidik jari perlu aktivasi passkey dan verifikasi challenge di server agar aman. Fitur belum dapat digunakan hanya dari file HTML.',true);
+});
+
 const passwordWrap = document.getElementById('passwordWrap');
 const forgotPasswordBtn = document.getElementById('forgotPassword');
 const forgotUsernameBtn = document.getElementById('forgotUsername');
@@ -1500,6 +1532,7 @@ function setMode(next){
  emailInput.closest('label').hidden=false; emailInput.required=true;
  passwordWrap.hidden=false; passwordInput.required=true;
  forgotPasswordBtn.hidden=next==='register';
+ fingerprintLoginBtn.hidden=next==='register';
  forgotUsernameBtn.hidden=next==='register';
  const registering=mode==='register';
  usernameWrap.hidden=false;
@@ -1567,7 +1600,7 @@ function showPasswordRecovery(){
  passwordWrap.hidden=false; passwordInput.required=true; passwordInput.value='';
  passwordInput.autocomplete='new-password'; passwordInput.placeholder='Masukkan kata sandi baru';
  passwordInput.minLength=6;
- forgotPasswordBtn.hidden=true; forgotUsernameBtn.hidden=true; loginTab.hidden=true; registerTab.hidden=true;
+ forgotPasswordBtn.hidden=true; forgotUsernameBtn.hidden=true; fingerprintLoginBtn.hidden=true; loginTab.hidden=true; registerTab.hidden=true;
  submit.textContent='SIMPAN KATA SANDI';
  setMessage('Masukkan kata sandi baru minimal 6 karakter.');
 }
@@ -2410,6 +2443,7 @@ form.addEventListener('submit',async(event)=>{
  }catch(error){
   const rawMessage=String(error?.message || 'Terjadi kesalahan. Coba lagi.');
   const lower=rawMessage.toLowerCase();
+  if(mode==='login' && (lower.includes('invalid login credentials') || lower.includes('invalid password') || lower.includes('password'))){gentleLoginVibration();}
   const limited=lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('email rate limit');
   if(limited){
    setMessage('Batas pengiriman email Supabase sedang tercapai. Pendaftaran belum bisa mengirim email. Jangan tekan daftar berulang kali; tunggu hingga kuota pulih atau admin memasang Custom SMTP di Supabase.',true);
