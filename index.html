@@ -816,7 +816,7 @@ body.editorial .glass::before { display:none; }
   </button>
  </div>
 </header>
-<div id="authUserBar" style="display:none;align-items:center;gap:10px;flex-wrap:wrap"><span id="authUserLabel">Login sebagai</span><span id="authRoleBadge" style="display:none;padding:6px 11px;border-radius:999px;background:linear-gradient(135deg,#f6d365,#fda085);color:#24170b;font-size:10px;font-weight:900;letter-spacing:1px">OWNER</span><button type="button" class="auth-logout" id="authLogout">KELUAR</button></div>
+<div id="authUserBar" style="display:none;align-items:center;gap:10px;flex-wrap:wrap"><span id="authUserLabel">Login sebagai</span><span id="authRoleBadge" style="display:none;padding:6px 11px;border-radius:999px;background:linear-gradient(135deg,#f6d365,#fda085);color:#24170b;font-size:10px;font-weight:900;letter-spacing:1px">OWNER</span><button type="button" id="activateFingerprint" class="auth-logout">Aktifkan Sidik Jari</button><button type="button" class="auth-logout" id="authLogout">KELUAR</button></div>
 
 
 <!-- PROFILE -->
@@ -1421,19 +1421,30 @@ function gentleLoginVibration(){
  try{if(typeof navigator!=='undefined' && typeof navigator.vibrate==='function')navigator.vibrate([22,35,22]);}catch(_){}
 }
 fingerprintLoginBtn?.addEventListener('click',async()=>{
- if(!window.isSecureContext){
-  setMessage('Login sidik jari hanya tersedia melalui HTTPS atau localhost.',true);return;
- }
- if(!window.PublicKeyCredential || !navigator.credentials){
-  setMessage('Perangkat atau browser ini belum mendukung autentikasi sidik jari/passkey.',true);return;
- }
- let available=false;
- try{available=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}
- catch(_){}
- if(!available){
-  setMessage('Sensor sidik jari/passkey perangkat tidak tersedia atau belum diaktifkan.',true);return;
- }
- setMessage('Sensor tersedia. Login sidik jari perlu aktivasi passkey dan verifikasi challenge di server agar aman. Fitur belum dapat digunakan hanya dari file HTML.',true);
+ if(!supabase){setMessage('Supabase belum dikonfigurasi.',true);return;}
+ if(!window.PublicKeyCredential){setMessage('Browser ini belum mendukung sidik jari/passkey.',true);return;}
+ fingerprintLoginBtn.disabled=true;
+ setMessage('Memverifikasi sidik jari...');
+ try{
+  const {loginSidikJari}=await import('/passkey-client.js');
+  await loginSidikJari(supabase);
+  const {data,error}=await supabase.auth.getUser();
+  if(error)throw error;
+  showSite(data.user);
+ }catch(e){
+  setMessage(e.name==='NotAllowedError'?'Verifikasi sidik jari dibatalkan.':'Gagal login sidik jari: '+e.message,true);
+ }finally{fingerprintLoginBtn.disabled=false;}
+});
+document.getElementById('activateFingerprint')?.addEventListener('click',async(event)=>{
+ const button=event.currentTarget;
+ button.disabled=true;
+ try{
+  const {aktifkanSidikJari}=await import('/passkey-client.js');
+  await aktifkanSidikJari(supabase);
+  alert('Sidik jari berhasil diaktifkan.');
+ }catch(e){
+  alert(e.name==='NotAllowedError'?'Aktivasi dibatalkan.':'Gagal mengaktifkan: '+e.message);
+ }finally{button.disabled=false;}
 });
 
 const passwordWrap = document.getElementById('passwordWrap');
